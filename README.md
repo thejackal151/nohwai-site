@@ -17,7 +17,7 @@ Upload these to nohwai.com:
 
 Before uploading:
 - `Tilt/privacy.html`: contact is support@nohwai.com (a Google group delivering to austin@nohwai.com; outside senders allowed). Use the same address on the Google Play listing.
-- `app-ads.txt`: replace `pub-0000000000000000` with your AdMob publisher ID (AdMob → Settings → Account information).
+- `app-ads.txt`: has the AdMob publisher ID pub-1565080936709041 (AdMob → Settings → Account information).
   Leave `f08c47fec0942fa0` as it is: that's Google's fixed ID.
 
 When the game is live on Google Play:
