@@ -16,7 +16,7 @@ Upload these to nohwai.com:
 | `app-ads.txt` | `nohwai.com/app-ads.txt` | **Must be at the root of the domain**, not inside /Tilt. AdMob checks it to confirm the ads in Tilt are yours. |
 
 Before uploading:
-- `Tilt/privacy.html`: replace `CONTACT-EMAIL` (twice) with the contact email you'll also put on the Google Play listing.
+- `Tilt/privacy.html`: contact is support@nohwai.com (a Google group delivering to austin@nohwai.com; outside senders allowed). Use the same address on the Google Play listing.
 - `app-ads.txt`: replace `pub-0000000000000000` with your AdMob publisher ID (AdMob → Settings → Account information).
   Leave `f08c47fec0942fa0` as it is: that's Google's fixed ID.
 
