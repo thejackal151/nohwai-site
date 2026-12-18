@@ -3,7 +3,7 @@
 Live on GitHub Pages: repository thejackal151/nohwai-site. The domain stays at GoDaddy; its DNS has four A records for @
 (185.199.108-111.153) and www as a CNAME to thejackal151.github.io. Email (Google MX records) is unchanged.
 `CNAME` tells GitHub the domain. To update the site: edit files here, then `git commit` and `git push`.
-After the first certificate is issued, tick "Enforce HTTPS" in the repository's Settings → Pages.
+HTTPS is on and enforced (Settings → Pages → Enforce HTTPS); GitHub renews the certificate itself.
 `index.html` is the NohWai Software home page.
 
 ## Tilt files
