@@ -1,4 +1,4 @@
-/* WordLink website: the game's colours (cobalt bands, dotted paper, sunflower links, coral counters) */
+/* Nexle website: the game's colours (cobalt bands, dotted paper, sunflower links, coral counters) */
 :root{--cobalt:#2341c9;--cobalt-d:#1b33a6;--paper:#f6f1e6;--ink:#1b1f33;--soft:#4c5270;--sun:#ffc83d;--coral:#ff6b57;--edge:#14194a}
 *{box-sizing:border-box}
 body{margin:0;color:var(--ink);font:500 17px/1.6 ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,Roboto,sans-serif;
