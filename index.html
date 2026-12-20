@@ -3,39 +3,80 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NohWai Software</title>
-<meta name="description" content="NohWai Software LLC makes games and apps. Our games: Tilt, a sliding block puzzle, and High Tide, a wall-building wave game, for Android.">
-<link rel="icon" href="Tilt/img/icon.png">
-<link rel="stylesheet" href="Tilt/style.css">
-<style>
-.home{max-width:760px;padding-top:70px}
-.home h1{font-size:46px;margin:0 0 6px;line-height:1.1}
-.home .lead{color:var(--soft);font-size:20px;margin:0 0 42px}
-.game{display:flex;gap:22px;align-items:center;background:var(--card);border-radius:24px;padding:22px;box-shadow:0 6px 0 #0003;text-decoration:none;color:inherit}
-.game img{width:96px;height:96px;border-radius:22px;flex:none}
-.game b{font-size:24px;display:block}
-.game span{color:var(--soft)}
-.game:hover{transform:translateY(-2px)}
-.game+.game{margin-top:16px}
-.home footer a+a{margin-left:16px}
-</style>
+<title>NohWai Software: games and AI development</title>
+<meta name="description" content="NohWai Software LLC is an independent studio. We make free mobile games (Tilt, High Tide and Emberhall Idle) and develop AI software.">
+<meta property="og:title" content="NohWai Software">
+<meta property="og:description" content="Independent studio: mobile games and AI development.">
+<meta property="og:image" content="https://nohwai.com/brand/nohwai-mark-512.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://nohwai.com/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="brand/nohwai-mark-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="brand/nohwai-mark-180.png">
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
-<main class="home">
-  <h1>NohWai Software</h1>
-  <p class="lead">We make games and apps.</p>
-  <a class="game" href="Tilt/">
-    <img src="Tilt/img/icon.png" alt="">
-    <div><b>Tilt</b><span>Tip the board. Slide the blocks. Fill the holes. A puzzle game for Android.</span></div>
-  </a>
-  <a class="game" href="HighTide/">
-    <img src="HighTide/img/icon.png" alt="">
-    <div><b>High Tide</b><span>Build the wall before the wave hits and keep your village dry. A game for Android.</span></div>
-  </a>
-  <footer>
-    <span>© 2026 NohWai Software LLC</span>
-    <span><a href="Tilt/privacy.html">Tilt privacy policy</a> <a href="HighTide/privacy.html">High Tide privacy policy</a></span>
-  </footer>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./"><img src="brand/nohwai-mark.svg" alt="" width="34" height="34">NohWai <small>Software</small></a>
+  <nav><a href="#games">Games</a><a href="#contact">Contact</a></nav>
+</div></header>
+
+<main>
+  <div class="hero"><div class="wrap">
+    <p class="eyebrow">Independent studio</p>
+    <h1>Games and AI, built with care.</h1>
+    <p>NohWai Software makes free mobile games and develops AI software: thoughtful products, built to be useful and worth coming back to.</p>
+    <div class="btns"><a class="btn main" href="#games">See our games</a><a class="btn ghost" href="#contact">Get in touch</a></div>
+  </div></div>
+
+  <section id="games"><div class="wrap">
+    <div class="head"><h2>Our games</h2><p>All free, all on Android first. Each one is coming soon to Google Play.</p></div>
+    <div class="games">
+
+      <article class="game" style="--c:var(--tilt)">
+        <div class="info">
+          <img class="icon" src="Tilt/img/icon.png" alt="Tilt icon">
+          <h3>Tilt</h3><p class="genre">Puzzle</p>
+          <p>Tip the board and every block slides at once. Fill the holes in as few moves as you can, across hand-made worlds and a new daily puzzle every day.</p>
+          <div class="links"><span class="badge">Coming soon to Google Play</span><a class="more" href="Tilt/">About Tilt →</a><a class="privacy" href="Tilt/privacy.html">Privacy</a></div>
+        </div>
+        <div class="shots"><img src="Tilt/img/title.webp" alt="Tilt start screen" loading="lazy"><img src="Tilt/img/play.webp" alt="A Tilt puzzle" loading="lazy"><img src="Tilt/img/daily.webp" alt="Tilt daily puzzle" loading="lazy"></div>
+      </article>
+
+      <article class="game" style="--c:var(--tide)">
+        <div class="info">
+          <img class="icon" src="HighTide/img/icon.png" alt="High Tide icon">
+          <h3>High Tide</h3><p class="genre">Strategy</p>
+          <p>See where the next wave will hit, fit stone walls onto the beach, and keep your village dry. 25 coasts across five regions, plus endless mode.</p>
+          <div class="links"><span class="badge">Coming soon to Google Play</span><a class="more" href="HighTide/">About High Tide →</a><a class="privacy" href="HighTide/privacy.html">Privacy</a></div>
+        </div>
+        <div class="shots"><img src="HighTide/img/title.webp" alt="High Tide start screen" loading="lazy"><img src="HighTide/img/wave.webp" alt="A wave hitting the beach" loading="lazy"><img src="HighTide/img/village.webp" alt="A walled village" loading="lazy"></div>
+      </article>
+
+      <article class="game" style="--c:var(--ember)">
+        <div class="info">
+          <img class="icon" src="Emberhall/img/icon.png" alt="Emberhall Idle icon">
+          <h3>Emberhall Idle</h3><p class="genre">Idle adventure</p>
+          <p>Gather, craft and cook, hire a party of heroes, and fight through nine regions full of monsters. Your guild keeps working while you're away.</p>
+          <div class="links"><span class="badge">Coming soon to Google Play</span><a class="more" href="Emberhall/">About Emberhall Idle →</a><a class="privacy" href="Emberhall/privacy.html">Privacy</a></div>
+        </div>
+        <div class="shots"><img src="Emberhall/img/fight.webp" alt="A battle in the copper mine" loading="lazy"><img src="Emberhall/img/skills.webp" alt="The skills screen" loading="lazy"><img src="Emberhall/img/guild.webp" alt="The guild store" loading="lazy"></div>
+      </article>
+
+    </div>
+  </div></section>
+
+  <section id="contact"><div class="wrap">
+    <div class="contact">
+      <div><h2>Get in touch</h2><p>Questions about our games, AI projects or working together: we read every message.</p></div>
+      <a class="btn main" href="mailto:support@nohwai.com">support@nohwai.com</a>
+    </div>
+  </div></section>
 </main>
+
+<footer><div class="wrap">
+  <span>© 2026 NohWai Software LLC. All rights reserved.</span>
+  <nav><a href="Tilt/privacy.html">Tilt privacy</a><a href="HighTide/privacy.html">High Tide privacy</a><a href="Emberhall/privacy.html">Emberhall Idle privacy</a><a href="mailto:support@nohwai.com">Contact</a></nav>
+</div></footer>
 </body>
 </html>
