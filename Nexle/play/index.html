@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en" data-style="paper">
+<head>
+<link rel="icon" href="../img/icon.png">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content">
+<title>Nexle</title>
+<meta name="claude:search" content="A word puzzle game, like a word-association chain or word ladder. You type related words to link two or more unrelated target words; each word shows its relatedness score, a Hint button suggests an everyday word, and a daily puzzle with par and streak sits above the practice levels. A settings screen offers four looks (dotted paper with shaded counters, pink newsprint, blueprint graph paper with square tags, and a minimal white style), each in light and dark.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap">
+<style>
+  /* Four looks, picked in Settings (html[data-style]); each has a day and a night version via light-dark().
+     paper: dotted paper, shaded round counters, cobalt bands, sunflower for a solved chain (Fredoka + Nunito)
+     news:  pale pink newsprint, flat counters, claret bands, teal solved chain (Libre Franklin)
+     print: white blueprint grid, square tags, cobalt strip, black ink (Space Grotesk + Inter)
+     plain: white, ink bands, one warm yellow for the solved chain (Manrope)
+     The canvas colours for each look live in STYLES (script). */
+  :root { color-scheme: light dark; }
+  :root[data-theme=light] { color-scheme: light } :root[data-theme=dark] { color-scheme: dark }
+  :root[data-mode=light] { color-scheme: light } :root[data-mode=dark] { color-scheme: dark }  /* player's choice wins */
+  :root, :root[data-style=paper] {
+    --band: light-dark(#2341c9, #172575); --band2: light-dark(#1b33a6, #111b58);
+    --board: light-dark(#f6f1e6, #12141d); --ink: light-dark(#1b1f33, #eef0f8);
+    --on-band: #ffffff; --soft: light-dark(rgba(255,255,255,.8), rgba(238,240,248,.72));
+    --accent: #ffc83d; --on-accent: #1b1f33; --win: light-dark(#2341c9, #ffc83d);
+    --field: light-dark(#ffffff, #1c2033); --field-ink: light-dark(#1b1f33, #eef0f8); --edge: light-dark(#14194a, #05070f);
+    --radius: 999px; --lift: 0 3px 0 var(--edge); --card-lift: 0 8px 0 var(--edge); --line-w: 2px;
+    --title: Fredoka, Nunito, system-ui, sans-serif; --ui: Nunito, system-ui, sans-serif; --title-w: 700; }
+  :root[data-style=news] {
+    --band: light-dark(#990f3d, #5c0a26); --band2: light-dark(#7a0c31, #420719);
+    --board: light-dark(#ffe3dc, #1c1512); --ink: light-dark(#1a1817, #f3e7e2);
+    --soft: light-dark(rgba(255,255,255,.82), rgba(243,231,226,.72));
+    --accent: #0d7680; --on-accent: #ffffff; --win: light-dark(#990f3d, #f3e7e2);
+    --field: light-dark(#fff7f4, #2a201c); --field-ink: light-dark(#1a1817, #f3e7e2); --edge: light-dark(#1a1817, #0b0807);
+    --radius: 4px; --lift: none; --card-lift: none; --line-w: 1.5px;
+    --title: "Libre Franklin", system-ui, sans-serif; --ui: "Libre Franklin", system-ui, sans-serif; --title-w: 800; }
+  :root[data-style=print] {
+    --band: light-dark(#1240e0, #0d2a99); --band2: light-dark(#0e33b8, #091d6b);
+    --board: light-dark(#ffffff, #0a0d18); --ink: light-dark(#0b0d12, #e6ebff);
+    --soft: light-dark(rgba(255,255,255,.85), rgba(230,235,255,.75));
+    --accent: light-dark(#0b0d12, #e6ebff); --on-accent: light-dark(#ffffff, #0a0d18); --win: light-dark(#1240e0, #e6ebff);
+    --field: light-dark(#eef2ff, #141a30); --field-ink: light-dark(#0b0d12, #e6ebff); --edge: light-dark(#0b0d12, #000000);
+    --radius: 2px; --lift: none; --card-lift: none; --line-w: 2px;
+    --title: "Space Grotesk", Inter, system-ui, sans-serif; --ui: Inter, system-ui, sans-serif; --title-w: 600; }
+  :root[data-style=plain] {
+    --band: light-dark(#101418, #0b0e11); --band2: light-dark(#262c33, #1d2329);
+    --board: light-dark(#ffffff, #101418); --ink: light-dark(#101418, #edf0f3);
+    --soft: light-dark(rgba(255,255,255,.75), rgba(237,240,243,.7));
+    --accent: #ffd84a; --on-accent: #101418; --win: light-dark(#101418, #ffd84a);
+    --field: light-dark(#f2f4f6, #1b2127); --field-ink: light-dark(#101418, #edf0f3); --edge: light-dark(#c9d0d8, #333b44);
+    --radius: 12px; --lift: none; --card-lift: 0 18px 50px rgba(0,0,0,.25); --line-w: 1.5px;
+    --title: Manrope, system-ui, sans-serif; --ui: Manrope, system-ui, sans-serif; --title-w: 800; }
+  * { box-sizing: border-box; min-width: 0; }
+  #app, header, footer, .row { max-width: 100vw; }
+  html, body { margin:0; height:100%; background:var(--band); color:var(--ink);
+    font: 600 16px/1.4 var(--ui); overflow:hidden; }
+  /* --app-h / --app-top follow the visible area, so the on-screen keyboard never covers the input (see fit()) */
+  #app { display:flex; flex-direction:column; position:fixed; left:0; right:0; top:var(--app-top, 0px); height:var(--app-h, 100%); }
+  /* keyboard open: drop the extras so the board keeps as much room as it can */
+  body.kb #rule, body.kb #meta { display:none; }
+  body.kb header { padding-bottom:8px; }
+  body.kb footer { padding-bottom:8px; }
+  header, footer { background:var(--band); color:var(--on-band); padding:10px max(16px, env(safe-area-inset-left, 0px)) 10px; }
+  header { box-shadow: 0 3px 0 var(--band2); position:relative; z-index:1; }
+  footer { box-shadow: 0 -3px 0 var(--band2); position:relative; z-index:1; padding-bottom:max(12px, env(safe-area-inset-bottom, 0px)); }
+  .row { display:flex; gap:8px; align-items:center; }
+  .logo { display:flex; align-items:center; gap:6px; font:var(--title-w) 21px/1 var(--title); flex:none; }
+  .logo svg { width:26px; height:26px; flex:none; }
+  select, button, input { font:inherit; border-radius:var(--radius); min-height:44px; padding:8px 14px; border:var(--line-w) solid var(--edge); }
+  select, input { background:var(--field); color:var(--field-ink); }
+  button { cursor:pointer; font-weight:800; box-shadow:var(--lift); }
+  button:active { transform:translateY(2px); box-shadow:none; }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  #puzzle { flex:1; min-width:0; width:100%; text-overflow:ellipsis; font-weight:700; font-size:15px; box-shadow:var(--lift); }
+  header button, header select { border-color: light-dark(var(--edge), #000); }
+  #gear { padding:0; width:44px; flex:none; display:grid; place-items:center; background:var(--band2); color:var(--on-band); }
+  #gear svg { width:22px; height:22px; }
+  #reset { background:var(--band2); color:var(--on-band); }
+  #rule { font-size:14px; color:var(--soft); margin-top:8px; }
+  #reqs { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .req { font:700 13px/1 var(--ui); padding:6px 10px; border-radius:999px; background:var(--band2); color:var(--soft); }
+  .req.met { background:var(--accent); color:var(--on-accent); }
+  #stage { flex:1; position:relative; min-height:0; background:var(--board); }
+  canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+  #msg { min-height:24px; padding:6px 16px 0; font-size:14px; font-weight:700; color:var(--soft); text-align:center; }
+  #msg.bad { color:#ffd0c8; } #msg.good { color:light-dark(#ffe28a, var(--accent)); }
+  :root[data-style=print] #msg.good, :root[data-style=news] #msg.good { color:#ffffff; text-decoration:underline; }
+  #form { margin-top:6px; }
+  #word { flex:1; min-width:0; font-size:18px; font-weight:700; text-transform:lowercase; padding-left:18px; box-shadow:inset 0 3px 0 rgba(0,0,0,.08); }
+  #word::placeholder { color:light-dark(#8a8fa8, #8890ad); font-weight:600; }
+  #add { background:var(--accent); color:var(--on-accent); padding-inline:18px; }
+  #hint { background:var(--field); color:var(--field-ink); }
+  #meta { display:flex; flex-wrap:wrap; gap:4px 12px; justify-content:space-between; align-items:center; font-size:13px; color:var(--soft); margin-top:8px; }
+
+  #win { position:absolute; inset:0; display:none; align-items:center; justify-content:center; padding:16px;
+    background:light-dark(rgba(27,31,51,.35), rgba(0,0,0,.5)); }
+  #win.show { display:flex; }
+  /* full-page ad placeholder (prototype only; the app shows an AdMob interstitial) */
+  #ad { position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; background:#111827; color:#fff; text-align:center; padding:24px; }
+  #ad.show { display:flex; }
+  #ad .adtag { display:inline-block; margin:0 0 14px; padding:2px 10px; border-radius:6px; background:#ffc83d; color:#111; font-weight:800; }
+  #ad p { font-weight:700; line-height:1.4; } #ad small { opacity:.7; font-weight:600; }
+  #ad button { margin-top:18px; padding:10px 22px; border-radius:999px; border:0; font:inherit; font-weight:800; background:#fff; color:#111; }
+  #ad button:disabled { opacity:.4; }
+  #win .card { background:var(--field); color:var(--field-ink); padding:22px 24px 20px; border-radius:24px; text-align:center;
+    border:3px solid var(--edge); box-shadow:var(--card-lift); max-width:340px; width:100%; }
+  #win h2 { margin:0 0 6px; font:var(--title-w) 40px/1.05 var(--title); color:var(--win); }
+  #win p { margin:0 0 16px; font-weight:700; white-space:pre-line; }
+  #keep { background:var(--field); color:var(--field-ink); }
+  #next { background:var(--accent); color:var(--on-accent); }
+  /* settings screen */
+  #settings { position:fixed; inset:0; z-index:5; display:none; flex-direction:column; background:var(--board); color:var(--ink); }
+  #settings.show { display:flex; }
+  #settings .bar { display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--band); color:var(--on-band);
+    padding:10px max(16px, env(safe-area-inset-left, 0px)); }
+  #settings h2 { margin:0; font:var(--title-w) 32px/1.05 var(--title); }
+  #done { background:var(--accent); color:var(--on-accent); padding-inline:20px; }
+  #settings .body { overflow-y:auto; padding:18px max(16px, env(safe-area-inset-left, 0px)) 28px; display:grid; gap:22px; align-content:start;
+    max-width:720px; width:100%; margin:0 auto; }
+  #settings h3 { margin:0 0 10px; font:var(--title-w) 19px/1.2 var(--title); }
+  #styles { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
+  .sty { display:grid; gap:8px; padding:8px 8px 10px; text-align:left; border-radius:min(var(--radius), 18px); background:var(--field); color:var(--field-ink); font-weight:800; }
+  .sty svg { width:100%; height:auto; display:block; border-radius:min(var(--radius), 10px); }
+  .sty small { display:block; font-weight:600; font-size:13px; opacity:.75; }
+  .sty[aria-pressed=true] { outline:3px solid var(--accent); outline-offset:2px; }
+  .seg { display:flex; gap:8px; flex-wrap:wrap; }
+  .seg button { flex:1; background:var(--field); color:var(--field-ink); }
+  .seg button[aria-pressed=true] { background:var(--accent); color:var(--on-accent); }
+  .opt { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; min-height:52px;
+    background:var(--field); color:var(--field-ink); border-radius:min(var(--radius), 18px); border:var(--line-w) solid var(--edge); }
+  .opt input { width:24px; height:24px; min-height:0; accent-color:var(--accent); flex:none; }
+  #settings .note, .over .note { font-size:14px; opacity:.8; margin:0 0 10px; }
+  .stack { display:grid; gap:10px; }
+  .stack button { background:var(--field); color:var(--field-ink); width:100%; }
+  #moregames { background:var(--accent); color:var(--on-accent); }
+  /* credits: its own overlay over Settings; closes on the X or a tap outside the card */
+  .over { position:fixed; inset:0; z-index:6; display:none; align-items:center; justify-content:center; padding:16px;
+    background:light-dark(rgba(16,20,30,.45), rgba(0,0,0,.6)); }
+  .over.show { display:flex; }
+  .over .card { position:relative; background:var(--field); color:var(--field-ink); border:3px solid var(--edge); box-shadow:var(--card-lift);
+    border-radius:min(var(--radius), 22px); padding:20px 22px; max-width:440px; width:100%; max-height:100%; overflow-y:auto; }
+  .over h2 { margin:0 0 8px; font:var(--title-w) 32px/1.05 var(--title); padding-right:48px; }
+  .over h3 { margin:14px 0 4px; font:var(--title-w) 17px/1.2 var(--title); }
+  .over p { margin:0; font-size:15px; font-weight:600; line-height:1.5; }
+  .over .note { margin-top:16px; }
+  .over .x { position:absolute; top:12px; right:12px; width:44px; padding:0; display:grid; place-items:center;
+    background:var(--field); color:var(--field-ink); }
+  .over .x svg { width:20px; height:20px; }
+  @media (max-width: 440px) { .logo .wm { display:none; } }
+  @media (prefers-reduced-motion: reduce) { button:active { transform:none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="row">
+      <div class="logo" aria-label="Nexle"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M7 18 L19 8" stroke="#ffc83d" stroke-width="3.5" stroke-linecap="round"/><circle cx="7" cy="18" r="5.5" fill="#ff6b57" stroke="#14194a" stroke-width="2"/><circle cx="19" cy="8" r="5.5" fill="#ffffff" stroke="#14194a" stroke-width="2"/></svg><span class="wm">Nexle</span></div>
+      <select id="puzzle" aria-label="Puzzle"></select>
+      <button id="reset" title="Start this puzzle again">Reset</button>
+      <button id="gear" type="button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg></button>
+    </div>
+    <div id="rule"></div>
+    <div id="reqs"></div>
+  </header>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="win"><div class="card">
+      <h2>Solved!</h2><p id="winText"></p>
+      <div class="row" style="justify-content:center">
+        <button id="keep">See board</button><button id="next">Next puzzle</button>
+      </div>
+    </div></div>
+  </div>
+  <div id="msg">Type a word that relates to one on the board.</div>
+  <footer>
+    <form class="row" id="form" autocomplete="off">
+      <input id="word" placeholder="type a word…" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+      <button id="add" type="submit">Add</button>
+      <button id="hint" type="button" title="Add a helpful word">Hint</button>
+    </form>
+    <div id="meta">
+      <span id="count">0 words</span>
+    </div>
+  </footer>
+</div>
+<section id="settings" aria-label="Settings">
+  <div class="bar"><h2>Settings</h2><button id="done" type="button">Done</button></div>
+  <div class="body">
+    <div><h3>Style</h3><div id="styles"></div></div>
+    <div><h3>Light or dark</h3><div class="seg" id="modes">
+      <button type="button" data-mode="auto">Auto</button><button type="button" data-mode="light">Light</button><button type="button" data-mode="dark">Dark</button>
+    </div></div>
+    <div><h3>Counter shape</h3><div class="seg" id="shapes">
+      <button type="button" data-shape="style">Style default</button><button type="button" data-shape="round">Circle</button><button type="button" data-shape="box">Square</button>
+    </div></div>
+    <div><h3>Board</h3>
+      <label class="opt" for="optScores">Show closeness scores on words<input type="checkbox" id="optScores" checked></label>
+    </div>
+    <div><h3>Sound</h3><div class="stack">
+      <label class="opt" for="optSound">Sound effects<input type="checkbox" id="optSound" checked></label>
+      <label class="opt" for="optMusic">Music<input type="checkbox" id="optMusic" checked></label>
+    </div></div>
+    <div><h3>Progress</h3><div class="stack"><button type="button" id="resetAll">Reset all progress</button></div></div>
+    <div><h3>More from NohWai</h3>
+      <p class="note">Puzzles, idle adventures and more from the people who made Nexle.</p>
+      <div class="stack"><button type="button" id="moregames">See our other games</button><button type="button" id="creditsBtn">Credits</button></div>
+    </div>
+    <p class="note">© 2026 NohWai Software LLC. All rights reserved.</p>
+  </div>
+</section>
+<div id="ad" role="dialog" aria-label="Advertisement">
+  <div class="adbox"><p class="adtag">Ad</p><p>Full-page ad goes here.<br><small>In the game: an AdMob interstitial between puzzles.</small></p>
+  <button type="button" id="adClose" disabled>Continue</button></div>
+</div>
+<div class="over" id="crp" aria-label="Credits" role="dialog">
+  <div class="card">
+    <button type="button" class="x" id="crpClose" aria-label="Close">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2>Credits</h2>
+    <h3>Nexle</h3><p>Made by NohWai Software LLC</p>
+    <h3>Fonts</h3>
+    <p>Fredoka by The Fredoka Project Authors, SIL Open Font License 1.1<br>
+       Nunito by The Nunito Project Authors, SIL Open Font License 1.1<br>
+       Libre Franklin by The Libre Franklin Project Authors, SIL Open Font License 1.1<br>
+       Space Grotesk by The Space Grotesk Project Authors, SIL Open Font License 1.1<br>
+       Inter by The Inter Project Authors, SIL Open Font License 1.1<br>
+       Manrope by The Manrope Project Authors, SIL Open Font License 1.1</p>
+    <h3>Sound and music</h3><p>Made in code by NohWai Software LLC.</p>
+    <h3>Word data</h3><p>Word associations trained by NohWai on public text collections.<br>Uses WordNet (Princeton University), under the WordNet license.</p>
+    <p class="note">Thank you for playing!</p>
+  </div>
+</div>
+
+<script src="vectors.js"></script>
+<script src="puzzles.js"></script>
+<script src="daily.js"></script>
+<script src="engine.js"></script>
+<script src="sound.js"></script>
+<script>
+(() => {
+  'use strict';
+  const { buildVectorRelations, Board, MODES } = window.WordLink;
+  const rels = buildVectorRelations(WL_WORDS, WL_VECS, WL_DIM, typeof WL_VAGUE === 'string' ? WL_VAGUE : '', typeof WL_FIXES === 'string' ? WL_FIXES : '', typeof WL_HINTS === 'string' ? WL_HINTS : '');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  // W, H: board size in world units. The board zooms out as it fills (Z < 1), so
+  // world = screen / Z; bubbles keep their world size and are drawn smaller.
+  let W = 0, H = 0, DPR = 1, SW = 0, SH = 0, Z = 1;
+  const MIN_ZOOM = 0.6;  // 15px words drawn at 9px at most zoomed out
+
+  // Board look for each style (the page colours are in the CSS :root blocks). shape: round = shaded counters,
+  // flat = flat discs, box = square tags. paper: dots, grid or none. Fonts load on first use (FONTS).
+  const STYLES = {
+    paper: { name: 'Paper', note: 'Dotted paper, shaded counters', shape: 'round', paper: 'dots',
+      targets: ['#ffc83d', '#2ec4b6', '#ff7a5c', '#7aa7ff'], chain: '#ffc83d', sel: '#ff6b57',
+      tf: '600 16px Fredoka, Nunito, system-ui, sans-serif', wf: '800 15px Nunito, system-ui, sans-serif', lf: 'Nunito, system-ui, sans-serif',
+      light: { board: '#f6f1e6', dot: '#e4dac6', line: 'rgba(27,31,51,.78)', loose: 'rgba(27,31,51,.28)', edge: '#1b1f33', band: '#2341c9',
+               tok: '#ffffff', tokDark: '#e6dfd0', tokInk: '#1b1f33', ghost: 'rgba(27,31,51,.06)', ghostInk: '#7c8097', drop: 'rgba(27,31,51,.16)' },
+      dark:  { board: '#12141d', dot: '#20243a', line: 'rgba(222,226,242,.8)', loose: 'rgba(222,226,242,.28)', edge: '#05070f', band: '#172575',
+               tok: '#f4f0e6', tokDark: '#cfc7b6', tokInk: '#1b1f33', ghost: 'rgba(222,226,242,.07)', ghostInk: '#9095ad', drop: 'rgba(0,0,0,.45)' } },
+    news: { name: 'Newsprint', note: 'Pink newsprint, flat discs', shape: 'flat', paper: 'dots',
+      targets: ['#0d7680', '#990f3d', '#d98e04', '#3d5a80'], chain: '#0d7680', sel: '#990f3d', inkTargets: true,
+      tf: '800 15px "Libre Franklin", system-ui, sans-serif', wf: '600 15px "Libre Franklin", system-ui, sans-serif', lf: '"Libre Franklin", system-ui, sans-serif',
+      light: { board: '#ffe3dc', dot: '#f5cfc5', line: 'rgba(26,24,23,.8)', loose: 'rgba(26,24,23,.3)', edge: '#1a1817', band: '#990f3d',
+               tok: '#fff7f4', tokDark: '#fff7f4', tokInk: '#1a1817', ghost: 'rgba(26,24,23,.05)', ghostInk: '#8a7470', drop: 'rgba(0,0,0,0)' },
+      dark:  { board: '#1c1512', dot: '#2c221e', line: 'rgba(243,231,226,.8)', loose: 'rgba(243,231,226,.3)', edge: '#0b0807', band: '#5c0a26',
+               tok: '#f3e7e2', tokDark: '#f3e7e2', tokInk: '#1a1817', ghost: 'rgba(243,231,226,.07)', ghostInk: '#a3908a', drop: 'rgba(0,0,0,0)' } },
+    print: { name: 'Blueprint', note: 'Graph paper, square tags', shape: 'box', paper: 'grid',
+      targets: ['#1240e0', '#0b0d12', '#e0451b', '#0f8a6a'], chain: '#1240e0', sel: '#e0451b', inkTargets: true,
+      darkTargets: ['#2f5bff', '#4b5670', '#e0451b', '#0f8a6a'], darkChain: '#6b8cff',
+      tf: '600 15px "Space Grotesk", Inter, system-ui, sans-serif', wf: '500 15px Inter, system-ui, sans-serif', lf: 'Inter, system-ui, sans-serif',
+      light: { board: '#ffffff', dot: '#e3e9ff', line: 'rgba(11,13,18,.85)', loose: 'rgba(11,13,18,.3)', edge: '#0b0d12', band: '#1240e0',
+               tok: '#eef2ff', tokDark: '#eef2ff', tokInk: '#0b0d12', ghost: 'rgba(18,64,224,.04)', ghostInk: '#6b7390', drop: 'rgba(0,0,0,0)' },
+      dark:  { board: '#0a0d18', dot: '#161d36', line: 'rgba(230,235,255,.85)', loose: 'rgba(230,235,255,.3)', edge: '#000000', band: '#0d2a99',
+               tok: '#e6ebff', tokDark: '#e6ebff', tokInk: '#0b0d12', ghost: 'rgba(230,235,255,.06)', ghostInk: '#8b93b3', drop: 'rgba(0,0,0,0)' } },
+    plain: { name: 'Minimal', note: 'Clean white, one warm yellow', shape: 'flat', paper: 'none',
+      targets: ['#101418', '#4a5866', '#8a6d00', '#2f6f8f'], chain: '#ffd84a', sel: '#e5484d', inkTargets: true, soft: true,
+      darkTargets: ['#3a4550', '#5b6b7a', '#8a6d00', '#2f6f8f'],
+      tf: '800 15px Manrope, system-ui, sans-serif', wf: '600 15px Manrope, system-ui, sans-serif', lf: 'Manrope, system-ui, sans-serif',
+      light: { board: '#ffffff', dot: '#ffffff', line: 'rgba(16,20,24,.55)', loose: 'rgba(16,20,24,.22)', edge: '#c9d0d8', band: '#101418',
+               tok: '#f2f4f6', tokDark: '#f2f4f6', tokInk: '#101418', ghost: 'rgba(16,20,24,.03)', ghostInk: '#8a939c', drop: 'rgba(16,20,24,.08)' },
+      dark:  { board: '#101418', dot: '#101418', line: 'rgba(237,240,243,.55)', loose: 'rgba(237,240,243,.22)', edge: '#333b44', band: '#0b0e11',
+               tok: '#1b2127', tokDark: '#1b2127', tokInk: '#edf0f3', ghost: 'rgba(237,240,243,.04)', ghostInk: '#7d868f', drop: 'rgba(0,0,0,.3)' } },
+  };
+  const FONTS = {
+    paper: 'Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800',
+    news: 'Libre+Franklin:wght@500;600;800',
+    print: 'Space+Grotesk:wght@500;600&family=Inter:wght@500;700;800',
+    plain: 'Manrope:wght@600;700;800',
+  };
+  function loadFonts(k) {
+    const id = 'font-' + k; if (document.getElementById(id) || k === 'paper') return;
+    const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet';
+    l.href = `https://fonts.googleapis.com/css2?family=${FONTS[k]}&display=swap`; document.head.appendChild(l);
+  }
+  // player settings: style, light/dark and whether scores show; kept in localStorage and the hot snapshot
+  let cfg = { style: 'paper', mode: 'auto', scores: true, shape: 'style', sound: true, music: true };
+  // circle or square counters: the player's pick, or the style's own when left on "Style default"
+  const useBox = S => cfg.shape === 'style' ? S.shape === 'box' : cfg.shape === 'box';
+  let savedCfg = false;
+  try { const c = JSON.parse(localStorage.getItem('wl-settings')); if (c) { Object.assign(cfg, c); savedCfg = true; } } catch (e) {}
+  if (!STYLES[cfg.style]) cfg.style = 'paper';
+  let sty = STYLES[cfg.style];
+  const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+  let pal = sty.light, paper = null, isDark = false, chain = sty.chain;
+  function readTheme() {
+    const t = cfg.mode !== 'auto' ? cfg.mode : document.documentElement.dataset.theme;
+    isDark = t === 'dark' || (t !== 'light' && darkMQ.matches);
+    sty = STYLES[cfg.style]; pal = isDark ? sty.dark : sty.light;
+    chain = (isDark && sty.darkChain) || sty.chain;
+    // the board background, drawn once per look and tiled
+    const n = 22, c = document.createElement('canvas'); c.width = c.height = n;
+    const g = c.getContext('2d'); g.fillStyle = pal.board; g.fillRect(0, 0, n, n);
+    g.fillStyle = pal.dot; g.strokeStyle = pal.dot; g.lineWidth = 1;
+    if (sty.paper === 'dots') { g.beginPath(); g.arc(11, 11, 1.4, 0, Math.PI * 2); g.fill(); }
+    if (sty.paper === 'grid') { g.beginPath(); g.moveTo(0.5, 0); g.lineTo(0.5, n); g.moveTo(0, 0.5); g.lineTo(n, 0.5); g.stroke(); }
+    paper = ctx.createPattern(c, 'repeat');
+  }
+  function applySettings(save) {
+    const root = document.documentElement;
+    root.dataset.style = cfg.style;
+    if (cfg.mode === 'auto') delete root.dataset.mode; else root.dataset.mode = cfg.mode;
+    loadFonts(cfg.style); readTheme(); remeasure();
+    if (document.fonts) document.fonts.ready.then(remeasure);
+    document.querySelectorAll('.sty').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === cfg.style));
+    document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === cfg.mode));
+    $('optScores').checked = cfg.scores;
+    $('optSound').checked = cfg.sound; $('optMusic').checked = cfg.music;
+    Sound.set({ sound: cfg.sound, music: cfg.music });
+    document.querySelectorAll('#shapes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.shape === cfg.shape));
+    if (save) try { localStorage.setItem('wl-settings', JSON.stringify(cfg)); } catch (e) {}
+  }
+  // a small picture of each look for the settings screen: band, board, two words joined by a solved link
+  function stylePreview(k) {
+    const S = STYLES[k], P = isDark ? S.dark : S.light, w = 160, h = 92;
+    const T = (isDark && S.darkTargets) || S.targets, C = (isDark && S.darkChain) || S.chain;
+    const tok = (x, y, r, fill, ink) => useBox(S)
+      ? `<rect x="${x - r}" y="${y - r * 0.62}" width="${r * 2}" height="${r * 1.24}" rx="3" fill="${fill}" stroke="${P.edge}" stroke-width="1.5"/>`
+      : `${S.shape === 'round' ? `<circle cx="${x + 1.5}" cy="${y + 3}" r="${r}" fill="${P.drop}"/>` : ''}<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${P.edge}" stroke-width="1.5"/>`;
+    const bg = S.paper === 'grid' ? `<pattern id="g${k}" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="${P.dot}"/></pattern>`
+             : `<pattern id="g${k}" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="${S.paper === 'dots' ? 0.9 : 0}" fill="${P.dot}"/></pattern>`;
+    return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs>${bg}</defs><rect width="${w}" height="${h}" fill="${P.board}"/><rect width="${w}" height="${h}" fill="url(#g${k})"/>
+      <rect width="${w}" height="14" fill="${P.band}"/>
+      <path d="M38 40 L80 62 L122 40" fill="none" stroke="${P.edge}" stroke-width="7" stroke-linecap="round" opacity="${S.shape === 'round' ? 1 : 0}"/>
+      <path d="M38 40 L80 62 L122 40" fill="none" stroke="${C}" stroke-width="4" stroke-linecap="round"/>
+      ${tok(38, 40, 15, T[0])}${tok(122, 40, 15, T[1])}${tok(80, 64, 11, P.tok)}</svg>`;
+  }
+  function buildSettings() {
+    $('styles').innerHTML = Object.keys(STYLES).map(k =>
+      `<button type="button" class="sty" data-k="${k}" aria-pressed="${k === cfg.style}">${stylePreview(k)}<span>${STYLES[k].name}<small>${STYLES[k].note}</small></span></button>`).join('');
+  }
+  readTheme();
+  darkMQ.addEventListener('change', () => { readTheme(); if ($('settings').classList.contains('show')) buildSettings(); });
+  new MutationObserver(readTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  const SPOTS = {
+    classic:  [[.5, .1], [.5, .9]],
+    three:    [[.5, .1], [.17, .88], [.83, .88]],
+    triangle: [[.5, .1], [.17, .88], [.83, .88]],
+    pairs:    [[.2, .1], [.8, .9], [.8, .1], [.2, .9]],
+    corners:  [[.2, .1], [.8, .1], [.8, .9], [.2, .9]],
+  };
+
+  let puzzleIndex = 0, board;
+  const threshold = typeof PUZZLE_THRESHOLD === 'number' ? PUZZLE_THRESHOLD : 0.4; // fixed strictness: the puzzles are built for it
+  let bodies = new Map(), selected = null, selectedAt = 0;
+  let solvedShown = false, lastStatus = null, history = [];
+
+  // ---------- daily puzzle ----------
+  // Day number counts local calendar days from WL_DAILY.start, so everyone gets the same level on the same date.
+  const dayOf = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5;
+  const DAILY = typeof WL_DAILY === 'object' ? WL_DAILY : null;
+  const dayNo = DAILY ? Math.round(dayOf(new Date()) - dayOf(new Date(DAILY.start + 'T00:00'))) : 0;
+  const LEVELS = PUZZLES.slice();
+  if (DAILY) {
+    const L = DAILY.levels, e = L[((dayNo % L.length) + L.length) % L.length];
+    const label = new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    LEVELS.unshift({ name: `Daily · ${label}`, daily: true, mode: e[0], words: e[1], solution: e[2], par: e[3] });
+  }
+  // streak: days in a row the daily was solved; best: fewest linking words today
+  let streak = { last: null, n: 0, best: null };
+  try { Object.assign(streak, JSON.parse(localStorage.getItem('wl-streak')) || {}); } catch (e) {}
+  function saveStreak() { try { localStorage.setItem('wl-streak', JSON.stringify(streak)); } catch (e) {} }
+  function dailyDone(used) {
+    if (streak.last !== dayNo) { streak.n = streak.last === dayNo - 1 ? streak.n + 1 : 1; streak.last = dayNo; streak.best = used; }
+    else streak.best = Math.min(streak.best == null ? used : streak.best, used);
+    saveStreak(); markDaily();
+  }
+  function markDaily() {
+    const o = $('puzzle').options[0]; if (!DAILY || !o) return;
+    o.textContent = `${streak.last === dayNo ? '✓ ' : ''}${LEVELS[0].name}: ${LEVELS[0].words.map(w => w.toUpperCase()).join(' · ')}`;
+  }
+
+  // ---------- setup ----------
+  LEVELS.forEach((p, i) => { const o = document.createElement('option'); o.value = i; o.textContent = `${p.name}: ${p.words.map(w => w.toUpperCase()).join(' · ')}`; $('puzzle').appendChild(o); });
+  markDaily();
+
+  function targetColor(i) {
+    const T = (isDark && sty.darkTargets) || sty.targets;
+    if (board.puzzle.mode === 'pairs') return i < 2 ? T[1] : T[2];
+    return T[i % 4];
+  }
+
+  // Full-page ads: one after every ADS_EVERY solved puzzles, shown only when the player moves on to another
+  // puzzle (Next, or picking one). Never mid-puzzle, on Reset, or straight after giving up. Tune 3–5 by performance.
+  const ADS_EVERY = Infinity;  // web version: no ads
+  let ads = { solved: 0 };
+  try { ads = Object.assign(ads, JSON.parse(localStorage.getItem('wl-ads') || '{}')); } catch (e) {}
+  function saveAds() { try { localStorage.setItem('wl-ads', JSON.stringify(ads)); } catch (e) {} }
+  function adBreak(then) {
+    if (ads.solved < ADS_EVERY) { then(); return; }
+    ads.solved = 0; saveAds();
+    const el = $('ad'), btn = $('adClose');
+    btn.disabled = true; el.classList.add('show'); Sound.quiet(true);
+    setTimeout(() => { btn.disabled = false; btn.focus(); }, 2000);
+    btn.onclick = () => { el.classList.remove('show'); Sound.quiet(false); then(); };
+  }
+
+  function start(i) {
+    puzzleIndex = i; $('puzzle').value = i;
+    board = new Board(rels, LEVELS[i], threshold);
+    bodies = new Map(); history = []; selected = null; solvedShown = false; metCount = -1;
+    U = 1; panX = panY = 0; applyView();  // new puzzle: whole board in view
+    $('win').classList.remove('show');
+    const p = board.puzzle;
+    $('rule').textContent = (p.daily ? `Today's puzzle · par ${p.par} · ` : '') + MODES[p.mode].title;
+    board.nodes.forEach(n => bodies.set(n.id, newBody(n)));
+    placeTargets();
+    say('Type a word that relates to one on the board.');
+    refresh();
+  }
+
+  function newBody(n, x, y) {
+    ctx.font = font(n);
+    const tw = ctx.measureText(label(n)).width;
+    return { word: n.word, x: x ?? W / 2, y: y ?? H / 2, vx: 0, vy: 0, r: Math.max(n.target ? 34 : 24, tw / 2 + (n.target ? 16 : 12)), pop: reduceMotion ? 1 : 0, seed: Math.random() * 1000 };
+  }
+  const label = n => n.target ? n.word.toUpperCase() : n.word;
+  const font = n => n.target ? sty.tf : sty.wf;
+  // web fonts arrive after the first layout, and each style has its own: size the bubbles again for the real letter widths
+  function remeasure() {
+    if (!board) return;
+    board.nodes.forEach(n => { const b = bodies.get(n.id); if (b) b.r = newBody(n).r; });
+  }
+  if (document.fonts) document.fonts.ready.then(remeasure);
+
+  function placeTargets() {
+    const spots = SPOTS[board.puzzle.mode];
+    board.nodes.filter(n => n.target).forEach(n => {
+      const b = bodies.get(n.id), [fx, fy] = b.fx != null ? [b.fx, b.fy] : spots[n.id];  // fx/fy: where the player dragged it
+      b.x = Math.min(Math.max(fx * W, b.r + 6), W - b.r - 6);
+      b.y = Math.min(Math.max(fy * H, b.r + 6), H - b.r - 6);
+      b.pop = 1;
+    });
+  }
+
+  function resize() {
+    const r = $('stage').getBoundingClientRect();
+    DPR = window.devicePixelRatio || 1; SW = r.width; SH = r.height;
+    cv.width = SW * DPR; cv.height = SH * DPR;
+    setZoom(Z, true);
+  }
+  // Zoom the board; bubbles keep their spot on screen and physics spreads them out from there.
+  function setZoom(z, force) {
+    if (!force && Math.abs(z - Z) < 0.002) return;
+    const k = Z / z;
+    for (const b of bodies.values()) { b.x *= k; b.y *= k; }
+    Z = z; W = SW / Z; H = SH / Z;
+    applyView();
+    if (board) placeTargets();
+  }
+  // Player view on top of the auto zoom: pinch / wheel zoom U (1 = whole board) and pan (screen px).
+  let U = 1, panX = 0, panY = 0;
+  function applyView() {
+    U = Math.min(Math.max(U, 1), 3);
+    panX = Math.min(0, Math.max(SW - SW * U, panX)); panY = Math.min(0, Math.max(SH - SH * U, panY));
+    const s = DPR * Z * U;
+    ctx.setTransform(s, 0, 0, s, DPR * panX, DPR * panY);
+  }
+  // Zoom by factor f keeping screen point (sx, sy) still.
+  function zoomAt(f, sx, sy) {
+    const u = Math.min(Math.max(U * f, 1), 3), k = u / U;
+    panX = sx - (sx - panX) * k; panY = sy - (sy - panY) * k; U = u; applyView();
+  }
+  const toWorld = (sx, sy) => [(sx - panX) / U / Z, (sy - panY) / U / Z];
+  // How far to zoom out: enough room for every bubble plus the space links and gaps want.
+  function wantZoom() {
+    let need = 0;
+    for (const b of bodies.values()) need += (2 * b.r + 44) ** 2;
+    return Math.max(MIN_ZOOM, Math.min(1, Math.sqrt(SW * SH / (need || 1))));
+  }
+  new ResizeObserver(resize).observe($('stage'));
+
+  // ---------- phone keyboard ----------
+  // Size the app to the visible area: when the keyboard opens the board shrinks
+  // and the input stays just above the keys (Android and iPhone browsers, and in-app views).
+  const vv = window.visualViewport;
+  let tallest = 0;
+  function fit() {
+    const h = vv ? vv.height : innerHeight, top = vv ? vv.offsetTop : 0;
+    tallest = Math.max(tallest, h);
+    const root = document.documentElement.style;
+    root.setProperty('--app-h', h + 'px');
+    root.setProperty('--app-top', top + 'px');
+    document.body.classList.toggle('kb', document.activeElement === $('word') && (h < tallest - 120 || h < 520));  // keyboard up, or a short screen
+    if (scrollY) scrollTo(0, 0);  // iPhone scrolls the page to the input; the app is already placed there
+  }
+  if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+  addEventListener('resize', fit);
+  addEventListener('orientationchange', () => { tallest = 0; setTimeout(fit, 300); });
+  $('word').addEventListener('focus', () => setTimeout(fit, 50));
+  $('word').addEventListener('blur', () => setTimeout(fit, 50));
+  fit();
+  // Tapping Add or Hint keeps the keyboard up instead of closing it mid-game.
+  for (const id of ['add', 'hint']) $(id).addEventListener('pointerdown', e => { if (document.activeElement === $('word')) e.preventDefault(); });
+  const keepTyping = had => { if (had) $('word').focus({ preventScroll: true }); };
+
+  // ---------- actions ----------
+  function say(text, cls = '') { const m = $('msg'); m.textContent = text; m.className = cls; }
+
+  let metCount = -1;   // goals met so far (-1 while a puzzle loads, so restoring a board stays silent)
+  function addWord(input, quiet) {
+    const res = board.add(input);
+    if (!res.ok) { if (!quiet && res.reason !== 'empty') { say(res.reason, 'bad'); Sound.play('no'); } return false; }
+    const n = res.node;
+    history.push(n.word);
+    let x = W / 2 + (Math.random() - .5) * 80, y = H / 2 + (Math.random() - .5) * 80;
+    if (res.links.length) {
+      x = 0; y = 0;
+      res.links.forEach(l => { const o = bodies.get(l.b); x += o.x; y += o.y; });
+      x = x / res.links.length + (Math.random() - .5) * 40; y = y / res.links.length + (Math.random() - .5) * 40;
+    }
+    bodies.set(n.id, newBody(n, x, y));
+    if (res.links.length) { Sound.play('link', { score: Math.max(...res.links.map(l => l.w)) }); Sound.buzz(8); }
+    else Sound.play('float');
+    if (!quiet) {
+      const as = n.typed ? `"${n.typed}" counts as "${n.word}". ` : '';
+      if (res.links.length) say(as + res.links.map(sentence).join(' · '), 'good');
+      else if (n.known) { const near = board.nodes.filter(m => m.id !== n.id).map(m => [m.word, rels.score(m.word, n.word) ?? -1]).sort((p, q) => q[1] - p[1])[0]; say(`${as}"${n.word}" floats on its own. Closest: ${near[0]} (${fmt(near[1])}). Links need ${fmt(threshold)}.`); }
+      else say(n.known ? `"${n.word}" doesn't relate closely enough yet. It floats on its own.` : `"${n.word}" isn't in the word list. It floats on its own.`);
+    }
+    refresh();
+    return true;
+  }
+
+  function sentence(e) { return `${e.from} ~ ${e.to} (${fmt(e.w)})`; }
+  // scores as ".47": cut, not rounded, so .4967 shows .49 and never looks like a link that failed at .50
+  function fmt(v) { const c = Math.floor(Math.abs(v) * 100) / 100; return (v < 0 ? '-' : '') + c.toFixed(2).replace(/^0/, ''); }
+
+  function refresh() {
+    const st = board.status(); lastStatus = st;
+    const met = st.met.filter(Boolean).length;
+    if (metCount >= 0 && met > metCount && !st.solved) Sound.play('goal');
+    metCount = met;
+    const reqs = $('reqs'); reqs.innerHTML = '';
+    st.reqs.forEach(([a, b], i) => {
+      const s = document.createElement('span');
+      s.className = 'req' + (st.met[i] ? ' met' : '');
+      s.textContent = `${st.met[i] ? '✓' : '○'} ${board.node(a).word.toUpperCase()} – ${board.node(b).word.toUpperCase()}`;
+      reqs.appendChild(s);
+    });
+    // each typed word's best score against the rest of the board (shown beside its bubble)
+    for (const n of board.nodes) {
+      if (n.target) continue;
+      let best = null;
+      for (const o of board.nodes) { if (o.id === n.id) continue; const sc = rels.score(o.word, n.word); if (sc != null && (best == null || sc > best)) best = sc; }
+      n.best = best;
+    }
+    const n = board.wordsUsed(); $('count').textContent = `${n} word${n === 1 ? '' : 's'}`;
+    if (st.solved && !solvedShown) {
+      solvedShown = true;
+      const used = new Set(); st.paths.forEach(p => p.forEach(id => { if (!board.node(id).target) used.add(id); }));
+      const p = board.puzzle;
+      let txt = `${used.size} linking word${used.size === 1 ? '' : 's'} in the solution · ${n} typed in total`;
+      if (p.daily) {
+        dailyDone(used.size);
+        txt = `${used.size} linking word${used.size === 1 ? '' : 's'} · par ${p.par}${used.size <= p.par ? ' ★' : ''}\n` +
+              `Streak: ${streak.n} day${streak.n === 1 ? '' : 's'} · new puzzle tomorrow`;
+      }
+      ads.solved++; saveAds();
+      $('winText').textContent = txt;
+      if (metCount >= 0) { Sound.play('solve', { star: !!(p.daily && used.size <= p.par) }); Sound.buzz([15, 60, 25]); }
+      setTimeout(() => $('win').classList.add('show'), reduceMotion ? 0 : 700);
+    }
+    if (!st.solved) solvedShown = false;
+  }
+
+  $('form').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = $('word').value; $('word').value = '';
+    addWord(v);
+    keepTyping(true);
+  });
+  $('hint').addEventListener('click', () => {
+    keepTyping(document.body.classList.contains('kb'));
+    const mv = board.hintMove();
+    if (mv) Sound.play('hint');
+    if (!mv) { say(lastStatus.solved ? 'Already solved!' : 'No hint found.', 'bad'); return; }
+    if (mv.remove != null) {
+      board.remove(mv.remove); bodies.delete(mv.remove); history = history.filter(x => x !== mv.word);
+      if (selected === mv.remove) selected = null;
+      Sound.play('pop'); refresh();
+      say(`Hint: "${mv.word}" was blocking every way on, so it's been removed.`, 'good');
+      return;
+    }
+    const w = mv.add;
+    addWord(w, true);
+    say(`Hint: "${w}" added.`, 'good');
+  });
+  $('reset').addEventListener('click', () => start(puzzleIndex));
+  $('puzzle').addEventListener('change', e => { const i = +e.target.value; adBreak(() => start(i)); });
+  $('next').addEventListener('click', () => adBreak(() => start((puzzleIndex + 1) % LEVELS.length)));
+  $('keep').addEventListener('click', () => $('win').classList.remove('show'));
+  // settings screen
+  $('gear').addEventListener('click', () => { buildSettings(); applySettings(false); $('settings').classList.add('show'); $('done').focus(); });
+  $('done').addEventListener('click', () => { $('settings').classList.remove('show'); $('gear').focus(); });
+  $('styles').addEventListener('click', e => { const b = e.target.closest('.sty'); if (b) { cfg.style = b.dataset.k; applySettings(true); } });
+  $('modes').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { cfg.mode = b.dataset.mode; applySettings(true); buildSettings(); applySettings(false); } });
+  $('shapes').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { cfg.shape = b.dataset.shape; applySettings(true); buildSettings(); applySettings(false); } });
+  $('optScores').addEventListener('change', e => { cfg.scores = e.target.checked; applySettings(true); });
+  $('optSound').addEventListener('change', e => { cfg.sound = e.target.checked; applySettings(true); Sound.play('tap'); });
+  $('optMusic').addEventListener('change', e => { cfg.music = e.target.checked; applySettings(true); });
+  // a light tap on every button (the game's own moments have their own sounds)
+  document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !['add', 'hint', 'next'].includes(b.id)) Sound.play('tap'); });
+  // Progress and More from NohWai (same layout as Tilt and Emberhall Idle)
+  const MORE_GAMES = 'https://play.google.com/store/apps/developer?id=NohWai+Software+LLC';
+  $('moregames').addEventListener('click', () => {
+    if (window.Capacitor?.isNativePlatform?.()) location.href = MORE_GAMES;
+    else window.open(MORE_GAMES, '_blank', 'noopener');
+  });
+  // two taps to reset (dialogs can be blocked inside the artifact viewer): the first arms it for 4 seconds
+  let armed = 0;
+  $('resetAll').addEventListener('click', e => {
+    const b = e.currentTarget;
+    if (Date.now() > armed) {
+      armed = Date.now() + 4000; b.textContent = 'Tap again to clear your streak';
+      setTimeout(() => { if (Date.now() > armed) b.textContent = 'Reset all progress'; }, 4100);
+      return;
+    }
+    armed = 0; streak = { last: null, n: 0, best: null }; saveStreak(); markDaily();
+    start(puzzleIndex); b.textContent = 'Progress reset'; setTimeout(() => { b.textContent = 'Reset all progress'; }, 2000);
+  });
+  const credits = open => { $('crp').classList.toggle('show', open); (open ? $('crpClose') : $('creditsBtn')).focus(); };
+  $('creditsBtn').addEventListener('click', () => credits(true));
+  $('crpClose').addEventListener('click', () => credits(false));
+  $('crp').addEventListener('click', e => { if (e.target === $('crp')) credits(false); });
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if ($('crp').classList.contains('show')) credits(false);
+    else if ($('settings').classList.contains('show')) $('done').click();
+  });
+
+  // tap a bubble to select, tap again to remove; tap a link label to read it
+  let labelBoxes = [];
+  const SHOW_LABELS = false;   // relation words on the lines (owner: off for now)
+  function tapAt(x, y) {
+    for (const n of board.nodes) {
+      const b = bodies.get(n.id);
+      if (Math.hypot(b.x - x, b.y - y) <= b.r) {
+        if (n.target) { say(`${n.word.toUpperCase()} is a target word. Drag it to move it.`); return; }
+        if (selected === n.id && performance.now() - selectedAt < 2500) {
+          board.remove(n.id); bodies.delete(n.id); history = history.filter(w => w !== n.word);
+          selected = null; say(`Removed "${n.word}".`); Sound.play('pop'); refresh();
+        } else {
+          selected = n.id; selectedAt = performance.now();
+          const ls = board.edges.filter(ed => ed.a === n.id || ed.b === n.id).map(sentence);
+          say(`${ls.length ? ls.join(' · ') : `"${n.word}" is not linked.`}  (tap again to remove)`);
+        }
+        return;
+      }
+    }
+    for (const lb of labelBoxes) {
+      if (x >= lb.x && x <= lb.x + lb.w && y >= lb.y && y <= lb.y + lb.h) { say(sentence(lb.e), 'good'); return; }
+    }
+    selected = null;
+  }
+
+  // Gestures: tap = select/remove, drag a word = move it (it stays put), drag empty space = pan,
+  // two fingers = pinch zoom, wheel = zoom, double-tap empty space = zoom back out.
+  const touches = new Map();   // pointerId -> {x, y} screen px in the canvas
+  let grab = null;             // {id, body, sx, sy, moved}
+  let pinch = null, lastEmptyTap = 0;
+  const local = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const bodyAt = (x, y) => {
+    let hit = null;  // topmost: words are drawn after targets
+    for (const n of board.nodes) { const b = bodies.get(n.id); if (Math.hypot(b.x - x, b.y - y) <= b.r) hit = n; }
+    return hit;
+  };
+  cv.addEventListener('pointerdown', e => {
+    try { cv.setPointerCapture(e.pointerId); } catch (_) {}  // keeps the drag when the finger leaves the board
+    const [sx, sy] = local(e);
+    touches.set(e.pointerId, { x: sx, y: sy });
+    if (touches.size === 2) {           // second finger: pinch instead of drag
+      grab = null;
+      const [a, b] = [...touches.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+      return;
+    }
+    const n = bodyAt(...toWorld(sx, sy));
+    grab = { id: n ? n.id : null, sx, sy, moved: false };
+  });
+  cv.addEventListener('pointermove', e => {
+    const t = touches.get(e.pointerId); if (!t) return;
+    const [sx, sy] = local(e), dx = sx - t.x, dy = sy - t.y;
+    t.x = sx; t.y = sy;
+    if (pinch && touches.size >= 2) {
+      const [a, b] = [...touches.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      panX += mx - pinch.mx; panY += my - pinch.my;
+      zoomAt(d / pinch.d, mx, my);
+      pinch = { d, mx, my };
+      return;
+    }
+    if (!grab) return;
+    if (!grab.moved && Math.hypot(sx - grab.sx, sy - grab.sy) < 8) return;
+    grab.moved = true;
+    if (grab.id == null) { panX += dx; panY += dy; applyView(); return; }
+    const b = bodies.get(grab.id), n = board.node(grab.id); if (!b || !n) return;
+    const [x, y] = toWorld(sx, sy);
+    b.x = Math.min(Math.max(x, b.r + 4), W - b.r - 4); b.y = Math.min(Math.max(y, b.r + 4), H - b.r - 4);
+    b.vx = b.vy = 0; b.dragging = true;
+    if (n.target) { b.fx = b.x / W; b.fy = b.y / H; } else b.pinned = true;
+  });
+  const lift = e => {
+    touches.delete(e.pointerId);
+    if (touches.size < 2) pinch = null;
+    if (!grab || e.type === 'pointercancel') { grab = null; return; }
+    const g = grab; grab = null;
+    const b = g.id != null && bodies.get(g.id); if (b) b.dragging = false;
+    if (g.moved) return;
+    if (g.id == null) {                       // empty space: double-tap zooms back out
+      if (performance.now() - lastEmptyTap < 350) { U = 1; panX = panY = 0; applyView(); }
+      lastEmptyTap = performance.now();
+    }
+    tapAt(...toWorld(g.sx, g.sy));
+  };
+  cv.addEventListener('pointerup', lift);
+  cv.addEventListener('pointercancel', lift);
+  cv.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = local(e); zoomAt(Math.exp(-e.deltaY * 0.0015), sx, sy); }, { passive: false });
+
+  // ---------- physics ----------
+  function step(t) {
+    const attached = board.attached();
+    const ids = [...bodies.keys()];
+    for (let i = 0; i < ids.length; i++) {
+      const A = bodies.get(ids[i]);
+      for (let j = i + 1; j < ids.length; j++) {
+        const B = bodies.get(ids[j]);
+        let dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy) || .01;
+        const min = A.r + B.r + 14;
+        let f = 900 / (d * d);
+        if (d < min) f += (min - d) * 0.08;
+        dx /= d; dy /= d;
+        A.vx -= dx * f; A.vy -= dy * f; B.vx += dx * f; B.vy += dy * f;
+      }
+    }
+    // A word squeezed between a target and the wall can't escape by plain pushing: slide it toward the middle.
+    for (const n of board.nodes) {
+      if (!n.target) continue;
+      const T = bodies.get(n.id), cx = W / 2 - T.x, cy = H / 2 - T.y, cl = Math.hypot(cx, cy) || 1;
+      for (const [id, b] of bodies) {
+        if (id === n.id || b.pinned || b.dragging || board.node(id)?.target) continue;
+        const over = T.r + b.r + 8 - Math.hypot(b.x - T.x, b.y - T.y);  // stronger than the push into the wall
+        if (over > 0) { const f = 0.8 + over * 0.2; b.vx += cx / cl * f; b.vy += cy / cl * f; }
+      }
+    }
+    for (const e of board.edges) {
+      const A = bodies.get(e.a), B = bodies.get(e.b); if (!A || !B) continue;
+      let dx = B.x - A.x, dy = B.y - A.y; const d = Math.hypot(dx, dy) || .01;
+      const L = A.r + B.r + 50, f = (d - L) * 0.012;
+      dx /= d; dy /= d;
+      A.vx += dx * f; A.vy += dy * f; B.vx -= dx * f; B.vy -= dy * f;
+    }
+    for (const n of board.nodes) {
+      const b = bodies.get(n.id);
+      if (n.target || b.pinned || b.dragging) { b.vx = b.vy = 0; continue; }  // pinned: the player put it there
+      if (!attached.has(n.id) && !reduceMotion) {           // loose bubbles drift
+        b.vx += Math.sin(t / 1300 + b.seed) * 0.05; b.vy += Math.cos(t / 1700 + b.seed) * 0.05;
+      }
+      b.vx += (W / 2 - b.x) * 0.0006; b.vy += (H / 2 - b.y) * 0.0006;
+      b.vx *= 0.82; b.vy *= 0.82;
+      b.x += b.vx; b.y += b.vy;
+      b.x = Math.min(Math.max(b.x, b.r + 4), W - b.r - 28);  // 28: room for the score badge on the right
+      b.y = Math.min(Math.max(b.y, b.r + 4), H - b.r - 4);
+    }
+    for (const b of bodies.values()) b.pop = Math.min(1, b.pop + 0.08);
+  }
+
+  // ---------- drawing ----------
+  function draw(t) {
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = paper || pal.board; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.restore();
+    const attached = board.attached();
+    const lit = new Set();
+    if (lastStatus && lastStatus.solved) lastStatus.paths.forEach(p => { for (let i = 1; i < p.length; i++) lit.add(key(p[i - 1], p[i])); });
+    const litNodes = new Set(); if (lastStatus && lastStatus.solved) lastStatus.paths.forEach(p => p.forEach(id => litNodes.add(id)));
+    ctx.lineCap = 'round';
+
+    // links: ink lines; a solved chain is a sunflower band with an ink edge; loose words hang by a dashed line
+    labelBoxes = [];
+    for (const e of board.edges) {
+      const A = bodies.get(e.a), B = bodies.get(e.b); if (!A || !B) continue;
+      const on = lit.has(key(e.a, e.b)), loose = !attached.has(e.a);
+      ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y);
+      if (on) {
+        if (sty.shape === 'round' || sty.soft) { ctx.strokeStyle = sty.soft ? pal.line : pal.edge; ctx.lineWidth = sty.soft ? 7 : 9; ctx.stroke(); }
+        ctx.strokeStyle = chain; ctx.lineWidth = 5; ctx.stroke();
+      } else {
+        if (loose) ctx.setLineDash([2, 7]);
+        ctx.strokeStyle = loose ? pal.loose : pal.line; ctx.lineWidth = loose ? 2.5 : 2.5; ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    // link labels (on top of lines)
+    ctx.font = '700 11px ' + sty.lf; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const e of board.edges) {
+      const A = bodies.get(e.a), B = bodies.get(e.b); if (!A || !B) continue;
+      const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+      if (!SHOW_LABELS) { labelBoxes.push({ x: mx - 16, y: my - 16, w: 32, h: 32, e }); continue; }  // still tappable
+      const w = ctx.measureText(e.label).width + 10, h = 16;
+      ctx.fillStyle = pal.tok; roundRect(mx - w / 2, my - h / 2, w, h, 8); ctx.fill();
+      ctx.fillStyle = pal.tokInk; ctx.fillText(e.label, mx, my + 0.5);
+      labelBoxes.push({ x: mx - w / 2, y: my - h / 2, w, h, e });
+    }
+    // bubbles: round counters lit from the top left; each casts a flat shadow down and to the right
+    for (const n of board.nodes) {
+      const b = bodies.get(n.id), s = ease(b.pop);
+      const r = b.r * s;
+      if (r < 1) continue;
+      ctx.save(); ctx.translate(b.x, b.y);
+      const ghost = !n.target && !attached.has(n.id);
+      const base = n.target ? targetColor(n.id) : pal.tok;
+      const ink = ghost ? pal.ghostInk : pal.tokInk;
+      // counter outline: a disc, or a square tag (Settings: Counter shape)
+      const isBox = useBox(sty);
+      const shape = (x, y, rr) => {
+        if (isBox) { const hw = rr, hh = Math.max(16, rr * 0.62); roundRect(x - hw, y - hh, hw * 2, hh * 2, 4); }
+        else { ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); }
+      };
+      if (ghost) {
+        shape(0, 0, r); ctx.fillStyle = pal.ghost; ctx.fill();
+        ctx.setLineDash([3, 5]); ctx.strokeStyle = pal.loose; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+      } else if (sty.shape === 'round') {
+        shape(r * 0.08, r * 0.16, r); ctx.fillStyle = pal.drop; ctx.fill();                  // cast shadow
+        ctx.save(); shape(0, 0, r); ctx.clip();
+        ctx.fillStyle = n.target ? shade(base, -0.22) : pal.tokDark; ctx.fill();             // shadow plane
+        shape(-r * 0.05, -r * 0.13, r * 0.97); ctx.fillStyle = base; ctx.fill();           // lit face
+        ctx.restore();
+        if (isBox) { const hh = Math.max(16, r * 0.62); ctx.beginPath(); ctx.moveTo(-r + 6, -hh + 3.5); ctx.lineTo(r * 0.3, -hh + 3.5); }  // light edge
+        else { ctx.beginPath(); ctx.arc(0, 0, r - 4, Math.PI * 1.08, Math.PI * 1.42); }
+        ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2.5; ctx.stroke();
+        shape(0, 0, r); ctx.strokeStyle = pal.edge; ctx.lineWidth = n.target ? 2.5 : 2; ctx.stroke();
+      } else {
+        if (sty.soft) { shape(0, 3, r); ctx.fillStyle = pal.drop; ctx.fill(); }
+        shape(0, 0, r); ctx.fillStyle = base; ctx.fill();
+        ctx.strokeStyle = n.target && sty.soft ? base : pal.edge; ctx.lineWidth = isBox ? 2 : 1.5; ctx.stroke();
+      }
+      const ring = n.id === selected ? sty.sel : (litNodes.has(n.id) && !n.target) ? chain : null;
+      if (ring) { shape(0, 0, r + 4.5); ctx.strokeStyle = ring; ctx.lineWidth = 4; ctx.stroke(); }
+      ctx.scale(s, s);
+      ctx.font = font(n); ctx.fillStyle = n.target && sty.inkTargets ? '#ffffff' : ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(label(n), 0, n.target ? 0 : 1);
+      if (!n.target && cfg.scores) {            // closeness score, e.g. ".47", on a tag at the top right
+        const txt = n.best == null ? '?' : fmt(n.best);
+        const ok = n.best != null && n.best >= board.threshold;
+        ctx.font = '800 12px ' + sty.lf;
+        const tw = ctx.measureText(txt).width + 12, bx = b.r * 0.55, by = isBox ? -Math.max(16, b.r * 0.62) : -b.r * 0.85;
+        roundRect(bx - 2, by - 10, tw, 20, sty.shape === 'round' && !isBox ? 10 : 4);
+        ctx.fillStyle = ok ? '#1e9e62' : '#d43c3c'; ctx.fill();
+        ctx.strokeStyle = pal.edge; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.fillText(txt, bx + 4, by + 0.5);
+      }
+      ctx.restore();
+    }
+  }
+  // darken (amt < 0) or lighten a #rrggbb colour
+  const shadeCache = new Map();
+  function shade(hex, amt) {
+    const k = hex + amt; if (shadeCache.has(k)) return shadeCache.get(k);
+    const v = parseInt(hex.slice(1), 16), f = c => Math.round(amt < 0 ? c * (1 + amt) : c + (255 - c) * amt);
+    const out = `rgb(${f(v >> 16)},${f((v >> 8) & 255)},${f(v & 255)})`; shadeCache.set(k, out); return out;
+  }
+  const key = (a, b) => a < b ? a + '-' + b : b + '-' + a;
+  const ease = x => 1 - Math.pow(1 - x, 3) + (reduceMotion ? 0 : Math.sin(x * Math.PI) * 0.12);
+  function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+
+  function frame(t) {
+    const z = wantZoom();
+    setZoom(reduceMotion ? z : Z + (z - Z) * 0.08);  // glide to the new zoom
+    step(t); draw(t); requestAnimationFrame(frame);
+  }
+
+  resize();
+  // keep the game across page reloads in the artifact viewer
+  const hot = window.claude && window.claude.hot;
+  const boot = d => {
+    d = d || {};
+    if (d.v === 4 && DAILY && Number.isInteger(d.p)) d = { ...d, v: 5, p: d.p + 1, day: dayNo };  // v4: no daily slot yet
+    if (d.v !== 5) d = {};  // older saves used other word data
+    if (d.s && (streak.last == null || d.s.last > streak.last)) { streak = d.s; saveStreak(); markDaily(); }
+    if (d.p === 0 && d.day !== dayNo) d = { cfg: d.cfg };  // yesterday's daily: start today's fresh
+    if (d.cfg && !savedCfg) Object.assign(cfg, d.cfg);
+    applySettings(false);
+    start(Number.isInteger(d.p) && LEVELS[d.p] ? d.p : 0);
+    (d.w || []).forEach(w => addWord(w, true));
+    requestAnimationFrame(frame);
+  };
+  if (hot && hot.snapshot) hot.snapshot(() => ({ v: 5, p: puzzleIndex, day: dayNo, w: history.slice(), s: streak, cfg }));
+  if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
+
+  // debug hooks
+  window.wl = { board: () => board, add: addWord, start, rels };
+})();
+</script>
+</body>
+</html>
