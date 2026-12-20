@@ -134,7 +134,7 @@
     });
     c.startRendering().then(rb => {
       // fold the tail back onto the start, so the loop has no seam
-      const n = Math.round(MUSIC_LEN * SR), b = ac.createBuffer(2, n, SR);
+      const n = Math.round(MUSIC_LEN * SR), b = c.createBuffer(2, n, SR);  // buffers work in any context
       for (let ch = 0; ch < 2; ch++) {
         const src = rb.getChannelData(ch), dst = b.getChannelData(ch);
         for (let i = 0; i < n; i++) dst[i] = src[i];
@@ -157,13 +157,18 @@
     rev = ac.createConvolver(); rev.buffer = impulse(ac, 1.6, 2.6); const rw = ac.createGain(); rw.gain.value = .3; rev.connect(rw); rw.connect(sfxBus);
     return ac;
   }
+  // The loop is rendered ahead, right after the page loads (that needs no tap), so it can start on the first tap.
+  function prepare() {
+    if (musBuf || rendering || !opt.music) return;
+    rendering = true; renderMusic(b => { musBuf = b; music(); });
+  }
   function music() {
     if (!ac) return;
     const want = opt.music && unlocked && !quiet && !hidden;
     musBus.gain.cancelScheduledValues(ac.currentTime);
-    musBus.gain.setTargetAtTime(want ? .42 : 0, ac.currentTime, want ? .8 : .15);
+    musBus.gain.setTargetAtTime(want ? .42 : 0, ac.currentTime, want ? .35 : .15);
     if (!want) return;
-    if (!musBuf) { if (!rendering) { rendering = true; renderMusic(b => { musBuf = b; music(); }); } return; }
+    if (!musBuf) { prepare(); return; }
     if (!musSrc) { musSrc = ac.createBufferSource(); musSrc.buffer = musBuf; musSrc.loop = true; musSrc.connect(musBus); musSrc.start(); }
   }
   function unlock() {
@@ -186,7 +191,7 @@
     },
     // short vibrations on phones that allow them (part of "sound": off with it)
     buzz(pattern) { if (opt.sound && !quiet && unlocked && navigator.vibrate) try { navigator.vibrate(pattern); } catch (e) {} },
-    set(o) { Object.assign(opt, o); music(); },
+    set(o) { Object.assign(opt, o); music(); setTimeout(prepare, 400); },
     quiet(q) { quiet = q; music(); },
     state() { return { unlocked, running: ac && ac.state, musicReady: !!musBuf, playing: !!musSrc, opt: { ...opt }, quiet }; },
   };

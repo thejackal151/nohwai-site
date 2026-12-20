@@ -235,6 +235,7 @@
 <script src="vectors.js"></script>
 <script src="puzzles.js"></script>
 <script src="daily.js"></script>
+<script src="levels.js"></script>
 <script src="engine.js"></script>
 <script src="sound.js"></script>
 <script>
@@ -373,11 +374,29 @@
   const dayOf = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5;
   const DAILY = typeof WL_DAILY === 'object' ? WL_DAILY : null;
   const dayNo = DAILY ? Math.round(dayOf(new Date()) - dayOf(new Date(DAILY.start + 'T00:00'))) : 0;
-  const LEVELS = PUZZLES.slice();
+  // One track per category: the hand-made puzzles first, then the level bank (levels.js), easier first.
+  // Progress (the next level in each track) is kept in localStorage 'wl-levels'.
+  const TRACKS = [
+    ['classic', 'Easy'], ['three', 'Three words'], ['pairs', 'Two pairs'], ['triangle', 'Triangle'], ['corners', 'No shortcuts'],
+  ].map(([mode, name]) => ({ mode, name, list: PUZZLES.filter(p => p.mode === mode)
+    .concat(((typeof WL_LEVELS === 'object' && WL_LEVELS[mode]) || []).map(([words, solution, par]) => ({ mode, words, solution, par }))) }));
   if (DAILY) {
     const L = DAILY.levels, e = L[((dayNo % L.length) + L.length) % L.length];
     const label = new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-    LEVELS.unshift({ name: `Daily · ${label}`, daily: true, mode: e[0], words: e[1], solution: e[2], par: e[3] });
+    TRACKS.unshift({ name: `Daily · ${label}`, daily: true, list: [{ daily: true, mode: e[0], words: e[1], solution: e[2], par: e[3] }] });
+  }
+  let prog = {};
+  try { prog = JSON.parse(localStorage.getItem('wl-levels')) || {}; } catch (e) {}
+  function saveProg() { try { localStorage.setItem('wl-levels', JSON.stringify(prog)); } catch (e) {} }
+  const nextIn = t => t.daily ? 0 : (prog[t.mode] || 0) % t.list.length;
+  function levelOf(i, n) {
+    const t = TRACKS[i]; n = n == null ? nextIn(t) : n % t.list.length;
+    return { ...t.list[n], n, name: t.daily ? t.name : `${t.name} ${n + 1}` };
+  }
+  function trackLabel(i) {
+    const t = TRACKS[i];
+    if (t.daily) return `${streak.last === dayNo ? '✓ ' : ''}${t.name}: ${t.list[0].words.map(w => w.toUpperCase()).join(' · ')}`;
+    return `${t.name} · level ${nextIn(t) + 1} of ${t.list.length}`;
   }
   // streak: days in a row the daily was solved; best: fewest linking words today
   let streak = { last: null, n: 0, best: null };
@@ -390,11 +409,12 @@
   }
   function markDaily() {
     const o = $('puzzle').options[0]; if (!DAILY || !o) return;
-    o.textContent = `${streak.last === dayNo ? '✓ ' : ''}${LEVELS[0].name}: ${LEVELS[0].words.map(w => w.toUpperCase()).join(' · ')}`;
+    o.textContent = trackLabel(0);
   }
 
   // ---------- setup ----------
-  LEVELS.forEach((p, i) => { const o = document.createElement('option'); o.value = i; o.textContent = `${p.name}: ${p.words.map(w => w.toUpperCase()).join(' · ')}`; $('puzzle').appendChild(o); });
+  TRACKS.forEach((t, i) => { const o = document.createElement('option'); o.value = i; o.textContent = trackLabel(i); $('puzzle').appendChild(o); });
+  const relabel = () => TRACKS.forEach((t, i) => { $('puzzle').options[i].textContent = trackLabel(i); });
   markDaily();
 
   function targetColor(i) {
@@ -418,14 +438,17 @@
     btn.onclick = () => { el.classList.remove('show'); Sound.quiet(false); then(); };
   }
 
-  function start(i) {
+  let levelNo = 0;  // which level of the track is on the board (Reset replays it, even after progress moved on)
+  function start(i, n) {
     puzzleIndex = i; $('puzzle').value = i;
-    board = new Board(rels, LEVELS[i], threshold);
+    if (prog.cur !== i) { prog.cur = i; saveProg(); }
+    const lv = levelOf(i, n); levelNo = lv.n;
+    board = new Board(rels, lv, threshold);
     bodies = new Map(); history = []; selected = null; solvedShown = false; metCount = -1;
     U = 1; panX = panY = 0; applyView();  // new puzzle: whole board in view
     $('win').classList.remove('show');
     const p = board.puzzle;
-    $('rule').textContent = (p.daily ? `Today's puzzle · par ${p.par} · ` : '') + MODES[p.mode].title;
+    $('rule').textContent = (p.daily ? `Today's puzzle · par ${p.par} · ` : `${lv.name}${p.par ? ` · par ${p.par}` : ''} · `) + MODES[p.mode].title;
     board.nodes.forEach(n => bodies.set(n.id, newBody(n)));
     placeTargets();
     say('Type a word that relates to one on the board.');
@@ -579,6 +602,7 @@
         txt = `${used.size} linking word${used.size === 1 ? '' : 's'} · par ${p.par}${used.size <= p.par ? ' ★' : ''}\n` +
               `Streak: ${streak.n} day${streak.n === 1 ? '' : 's'} · new puzzle tomorrow`;
       }
+      if (!p.daily) { const t = TRACKS[puzzleIndex]; prog[t.mode] = Math.max(prog[t.mode] || 0, levelNo + 1); saveProg(); relabel(); }
       ads.solved++; saveAds();
       $('winText').textContent = txt;
       if (metCount >= 0) { Sound.play('solve', { star: !!(p.daily && used.size <= p.par) }); Sound.buzz([15, 60, 25]); }
@@ -609,9 +633,10 @@
     addWord(w, true);
     say(`Hint: "${w}" added.`, 'good');
   });
-  $('reset').addEventListener('click', () => start(puzzleIndex));
+  $('reset').addEventListener('click', () => start(puzzleIndex, levelNo));
   $('puzzle').addEventListener('change', e => { const i = +e.target.value; adBreak(() => start(i)); });
-  $('next').addEventListener('click', () => adBreak(() => start((puzzleIndex + 1) % LEVELS.length)));
+  // Next: the next level of the same category; from the daily, on to Easy
+  $('next').addEventListener('click', () => adBreak(() => start(TRACKS[puzzleIndex].daily ? 1 : puzzleIndex)));
   $('keep').addEventListener('click', () => $('win').classList.remove('show'));
   // settings screen
   $('gear').addEventListener('click', () => { buildSettings(); applySettings(false); $('settings').classList.add('show'); $('done').focus(); });
@@ -635,11 +660,11 @@
   $('resetAll').addEventListener('click', e => {
     const b = e.currentTarget;
     if (Date.now() > armed) {
-      armed = Date.now() + 4000; b.textContent = 'Tap again to clear your streak';
+      armed = Date.now() + 4000; b.textContent = 'Tap again to clear your streak and levels';
       setTimeout(() => { if (Date.now() > armed) b.textContent = 'Reset all progress'; }, 4100);
       return;
     }
-    armed = 0; streak = { last: null, n: 0, best: null }; saveStreak(); markDaily();
+    armed = 0; streak = { last: null, n: 0, best: null }; saveStreak(); prog = {}; saveProg(); relabel();
     start(puzzleIndex); b.textContent = 'Progress reset'; setTimeout(() => { b.textContent = 'Reset all progress'; }, 2000);
   });
   const credits = open => { $('crp').classList.toggle('show', open); (open ? $('crpClose') : $('creditsBtn')).focus(); };
@@ -899,16 +924,19 @@
   const boot = d => {
     d = d || {};
     if (d.v === 4 && DAILY && Number.isInteger(d.p)) d = { ...d, v: 5, p: d.p + 1, day: dayNo };  // v4: no daily slot yet
-    if (d.v !== 5) d = {};  // older saves used other word data
+    if (d.v === 5) d = d.p === 0 ? { ...d, v: 6 } : { cfg: d.cfg, s: d.s };  // v5: one entry per puzzle, not per category
+    if (d.v !== 6) d = {};  // older saves used other word data
     if (d.s && (streak.last == null || d.s.last > streak.last)) { streak = d.s; saveStreak(); markDaily(); }
     if (d.p === 0 && d.day !== dayNo) d = { cfg: d.cfg };  // yesterday's daily: start today's fresh
     if (d.cfg && !savedCfg) Object.assign(cfg, d.cfg);
     applySettings(false);
-    start(Number.isInteger(d.p) && LEVELS[d.p] ? d.p : 0);
+    // no saved game: today's daily until it's solved, then the category played last
+    const last = Number.isInteger(prog.cur) && TRACKS[prog.cur] && !(DAILY && streak.last !== dayNo) ? prog.cur : 0;
+    start(Number.isInteger(d.p) && TRACKS[d.p] ? d.p : last, Number.isInteger(d.n) ? d.n : undefined);
     (d.w || []).forEach(w => addWord(w, true));
     requestAnimationFrame(frame);
   };
-  if (hot && hot.snapshot) hot.snapshot(() => ({ v: 5, p: puzzleIndex, day: dayNo, w: history.slice(), s: streak, cfg }));
+  if (hot && hot.snapshot) hot.snapshot(() => ({ v: 6, p: puzzleIndex, n: levelNo, day: dayNo, w: history.slice(), s: streak, cfg }));
   if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
 
   // debug hooks
