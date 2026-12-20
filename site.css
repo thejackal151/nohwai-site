@@ -1,6 +1,6 @@
 /* nohwai.com studio pages (the home page). Each game's own pages use that game's style.css. */
 :root{--bg:#0f1116;--panel:#171a22;--line:#262b36;--ink:#eef0f4;--soft:#a3aab8;--dim:#737b8c;--gold:#ff8a3d;--radius:22px;
-  --tilt:#ff5d6c;--tide:#3ec1c9;--ember:#ff8a3d}
+  --tilt:#ff5d6c;--tide:#3ec1c9;--ember:#ff8a3d;--wordlink:#3b5bdb}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
