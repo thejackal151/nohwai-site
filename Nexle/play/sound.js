@@ -160,13 +160,20 @@
   // The loop is rendered ahead, right after the page loads (that needs no tap), so it can start on the first tap.
   function prepare() {
     if (musBuf || rendering || !opt.music) return;
-    rendering = true; renderMusic(b => { musBuf = b; music(); });
+    rendering = true; renderMusic(b => { musBuf = b; autoplay(); music(); });
+  }
+  // Start the music on page load where the browser allows sound before a tap (an app, or a site the player
+  // visits often). Elsewhere the browser keeps it waiting, and it starts on the first tap instead.
+  function autoplay() {
+    if (unlocked || !opt.music || hidden || !engine()) return;
+    const go = () => { if (ac.state === 'running' && !unlocked) { unlocked = true; music(); } };
+    go(); if (!unlocked) ac.resume().then(go).catch(() => {});
   }
   function music() {
     if (!ac) return;
     const want = opt.music && unlocked && !quiet && !hidden;
     musBus.gain.cancelScheduledValues(ac.currentTime);
-    musBus.gain.setTargetAtTime(want ? .42 : 0, ac.currentTime, want ? .35 : .15);
+    musBus.gain.setTargetAtTime(want ? .42 : 0, ac.currentTime, want ? 1.3 : .15);  // in: a slow fade over ~4 s
     if (!want) return;
     if (!musBuf) { prepare(); return; }
     if (!musSrc) { musSrc = ac.createBufferSource(); musSrc.buffer = musBuf; musSrc.loop = true; musSrc.connect(musBus); musSrc.start(); }
