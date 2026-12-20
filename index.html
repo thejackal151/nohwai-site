@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NohWai Software</title>
-<meta name="description" content="NohWai Software LLC makes games and apps. Our first game, Tilt, is a sliding block puzzle for Android.">
+<meta name="description" content="NohWai Software LLC makes games and apps. Our games: Tilt, a sliding block puzzle, and High Tide, a wall-building wave game, for Android.">
 <link rel="icon" href="Tilt/img/icon.png">
 <link rel="stylesheet" href="Tilt/style.css">
 <style>
@@ -16,6 +16,8 @@
 .game b{font-size:24px;display:block}
 .game span{color:var(--soft)}
 .game:hover{transform:translateY(-2px)}
+.game+.game{margin-top:16px}
+.home footer a+a{margin-left:16px}
 </style>
 </head>
 <body>
@@ -26,9 +28,13 @@
     <img src="Tilt/img/icon.png" alt="">
     <div><b>Tilt</b><span>Tip the board. Slide the blocks. Fill the holes. A puzzle game for Android.</span></div>
   </a>
+  <a class="game" href="HighTide/">
+    <img src="HighTide/img/icon.png" alt="">
+    <div><b>High Tide</b><span>Build the wall before the wave hits and keep your village dry. A game for Android.</span></div>
+  </a>
   <footer>
     <span>© 2026 NohWai Software LLC</span>
-    <a href="Tilt/privacy.html">Tilt privacy policy</a>
+    <span><a href="Tilt/privacy.html">Tilt privacy policy</a> <a href="HighTide/privacy.html">High Tide privacy policy</a></span>
   </footer>
 </main>
 </body>
