@@ -7,7 +7,7 @@
 (function (root) {
   const opt = { sound: true, music: true };
   let ac = null, out, sfxBus, musBus, rev, unlocked = false, quiet = false, hidden = false;
-  let musBuf = null, musSrc = null, rendering = false;
+  let musBuf = null, musSrc = null, introBuf = null, introSrc = null, t0 = 0, rendering = false, renderMs = null, fadeEnd = 0;
 
   // ---------- shared pieces ----------
   function impulse(c, sec, decay) {
@@ -97,16 +97,18 @@
                    Am: [45, [55, 60, 64, 67]], G: [43, [55, 59, 62, 65]] };
   const SONG = 'F Em Dm C F Em Am G F Em Dm C Am G F C'.split(' ');
   const MUSIC_LEN = SONG.length * BAR;  // 53.3 s
-  function renderMusic(done) {
+  // bars: render only the first few bars (a quick intro to start on); the same seed makes them match the full loop
+  function renderMusic(bars, done) {
     const OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext; if (!OAC) return;
-    const SR = 44100, TAIL = 4, c = new OAC(2, Math.ceil((MUSIC_LEN + TAIL) * SR), SR);
+    const full = bars >= SONG.length, LEN = bars * BAR;
+    const SR = 24000, TAIL = full ? 4 : 0,  /* soft music: 24 kHz is plenty, and renders twice as fast */ c = new OAC(2, Math.ceil((LEN + TAIL) * SR), SR);
     const mix = c.createGain(); mix.gain.value = .8; mix.connect(c.destination);
     const r = c.createConvolver(); r.buffer = impulse(c, 3, 2.2); const rg = c.createGain(); rg.gain.value = .5; r.connect(rg); rg.connect(mix);
     const send = (node, amt) => { const g = c.createGain(); g.gain.value = amt; node.connect(g); g.connect(r); };
     let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     // pad: two detuned triangles per note through a soft lowpass, swelling across each bar
     const padF = c.createBiquadFilter(); padF.type = 'lowpass'; padF.frequency.value = 900; padF.connect(mix); send(padF, .4);
-    SONG.forEach((name, b) => {
+    SONG.slice(0, bars).forEach((name, b) => {
       const [bass, tones] = CHORDS[name], t = b * BAR;
       for (const m of tones.slice(0, 3)) for (const det of [-6, 6]) {
         const s = c.createOscillator(), g = c.createGain();
@@ -132,7 +134,10 @@
         }
       }
     });
+    const t0 = performance.now();
     c.startRendering().then(rb => {
+      if (full) renderMs = Math.round(performance.now() - t0);
+      if (!full) { done(rb); return; }
       // fold the tail back onto the start, so the loop has no seam
       const n = Math.round(MUSIC_LEN * SR), b = c.createBuffer(2, n, SR);  // buffers work in any context
       for (let ch = 0; ch < 2; ch++) {
@@ -158,9 +163,13 @@
     return ac;
   }
   // The loop is rendered ahead, right after the page loads (that needs no tap), so it can start on the first tap.
+  // First a 4-bar intro (renders in well under a second), then the full loop, which takes over where the intro ends.
+  const INTRO = 4;
   function prepare() {
     if (musBuf || rendering || !opt.music) return;
-    rendering = true; renderMusic(b => { musBuf = b; autoplay(); music(); });
+    rendering = true;
+    renderMusic(INTRO, b => { introBuf = b; autoplay(); music();
+      renderMusic(SONG.length, b2 => { musBuf = b2; music(); }); });
   }
   // Start the music on page load where the browser allows sound before a tap (an app, or a site the player
   // visits often). Elsewhere the browser keeps it waiting, and it starts on the first tap instead.
@@ -172,11 +181,26 @@
   function music() {
     if (!ac) return;
     const want = opt.music && unlocked && !quiet && !hidden;
-    musBus.gain.cancelScheduledValues(ac.currentTime);
-    musBus.gain.setTargetAtTime(want ? .42 : 0, ac.currentTime, want ? 1.3 : .15);  // in: a slow fade over ~4 s
+    const now = ac.currentTime;
+    if (want && now < fadeEnd) { /* the first fade is still going: leave it */ }
+    else if (want && (musBuf || introBuf) && !fadeEnd) {  // first start: a slow 10 s fade in, from the very first note
+      fadeEnd = now + 10; musBus.gain.cancelScheduledValues(now);
+      musBus.gain.setValueAtTime(0, now); musBus.gain.linearRampToValueAtTime(.42, fadeEnd);
+    } else {
+      if (now < fadeEnd) fadeEnd = 0;  // stopped mid-fade: the next start fades in again from silence
+      musBus.gain.cancelScheduledValues(now); musBus.gain.setTargetAtTime(want ? .42 : 0, now, want ? 1 : .15); }
     if (!want) return;
-    if (!musBuf) { prepare(); return; }
-    if (!musSrc) { musSrc = ac.createBufferSource(); musSrc.buffer = musBuf; musSrc.loop = true; musSrc.connect(musBus); musSrc.start(); }
+    if (!musBuf && !introBuf) { prepare(); return; }
+    const src = buf => { const n = ac.createBufferSource(); n.buffer = buf; n.connect(musBus); return n; };
+    if (!musSrc && !introSrc) {  // nothing playing yet: start from the top
+      t0 = now;
+      if (musBuf) { musSrc = src(musBuf); musSrc.loop = true; musSrc.start(now); }
+      else { introSrc = src(introBuf); introSrc.start(now); introSrc.stop(now + INTRO * BAR); }
+    }
+    if (introSrc && musBuf && !musSrc) {  // the full loop takes over exactly where the intro ends
+      const end = t0 + INTRO * BAR, at = Math.max(end, now + .05);
+      musSrc = src(musBuf); musSrc.loop = true; musSrc.start(at, (at - t0) % MUSIC_LEN);
+    }
   }
   function unlock() {
     if (!engine()) return;
@@ -200,7 +224,7 @@
     buzz(pattern) { if (opt.sound && !quiet && unlocked && navigator.vibrate) try { navigator.vibrate(pattern); } catch (e) {} },
     set(o) { Object.assign(opt, o); music(); setTimeout(prepare, 400); },
     quiet(q) { quiet = q; music(); },
-    state() { return { unlocked, running: ac && ac.state, musicReady: !!musBuf, playing: !!musSrc, opt: { ...opt }, quiet }; },
+    state() { return { renderMs, unlocked, running: ac && ac.state, musicReady: !!musBuf, intro: !!introBuf, playing: !!(musSrc || introSrc), t: ac && +(ac.currentTime - t0).toFixed(1), gain: musBus && +musBus.gain.value.toFixed(2), opt: { ...opt }, quiet }; },
   };
   root.Sound = Sound;
 })(window);
