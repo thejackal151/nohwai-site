@@ -650,7 +650,7 @@
   // a light tap on every button (the game's own moments have their own sounds)
   document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !['add', 'hint', 'next'].includes(b.id)) Sound.play('tap'); });
   // Progress and More from NohWai (same layout as Tilt and Emberhall Idle)
-  const MORE_GAMES = 'https://play.google.com/store/apps/developer?id=NohWai+Software+LLC';
+  const MORE_GAMES = 'https://nohwai.com/#games';  // web version: our site, not the store
   $('moregames').addEventListener('click', () => {
     if (window.Capacitor?.isNativePlatform?.()) location.href = MORE_GAMES;
     else window.open(MORE_GAMES, '_blank', 'noopener');
