@@ -45,6 +45,8 @@ h2{font-size:clamp(30px,4vw,42px);letter-spacing:-.8px;margin:0;line-height:1.1}
 .game .more{font-weight:600;text-decoration:none;color:var(--ink)}
 .game .more:hover{color:var(--c)}
 .game .privacy{color:var(--dim)}
+.game .play{display:inline-block;padding:8px 16px;border-radius:999px;background:var(--c);color:#fff;font-weight:700;text-decoration:none}
+.game .play:hover{filter:brightness(1.12)}
 .shots{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .shots img{width:100%;aspect-ratio:9/19.5;object-fit:cover;object-position:top;border-radius:16px;border:1px solid #ffffff14;box-shadow:0 14px 30px #0008;display:block}
 .shots img:nth-child(2){transform:translateY(-14px)}
